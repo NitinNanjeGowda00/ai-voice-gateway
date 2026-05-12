@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Voice Gateway</title>
+
+    <style>
+        body {
+            background: #0f172a;
+            color: white;
+            font-family: Arial, sans-serif;
+            padding: 30px;
+        }
+
+        h1 {
+            margin-bottom: 20px;
+        }
+
+        #status {
+            margin-bottom: 20px;
+            color: #22c55e;
+        }
+
+        textarea {
+            width: 100%;
+            height: 120px;
+            border: none;
+            border-radius: 10px;
+            padding: 15px;
+            font-size: 16px;
+            margin-bottom: 20px;
+        }
+
+        button {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 10px;
+            margin-right: 10px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+
+        #sendBtn {
+            background: #2563eb;
+            color: white;
+        }
+
+        #micBtn {
+            background: #dc2626;
+            color: white;
+        }
+
+        #response {
+            margin-top: 30px;
+            background: #1e293b;
+            padding: 20px;
+            border-radius: 10px;
+            min-height: 250px;
+            white-space: pre-wrap;
+            line-height: 1.6;
+        }
+    </style>
+
+</head>
+
+<body>
+
+    <h1>AI Voice Gateway</h1>
+
+    <div id="status">
+        Connecting...
+    </div>
+
+    <textarea id="messageInput" placeholder="Ask something..."></textarea>
+
+    <br>
+
+    <button id="sendBtn">
+        Send Message
+    </button>
+
+    <button id="micBtn">
+        Start Microphone
+    </button>
+
+    <div id="response"></div>
+
+    <script>
+
+        const statusEl =
+            document.getElementById("status")
+
+        const responseEl =
+            document.getElementById("response")
+
+        const inputEl =
+            document.getElementById("messageInput")
+
+        const token =
+            prompt("Paste JWT token")
+
+        const socket =
+            new WebSocket(
+                `ws://localhost:8000/ws/talk?token=${token}`
+            )
+
+        socket.onopen = () => {
+
+            statusEl.innerText = "Connected"
+
+        }
+
+        socket.onclose = () => {
+
+            statusEl.innerText = "Disconnected"
+
+        }
+
+        socket.onerror = () => {
+
+            statusEl.innerText = "WebSocket Error"
+
+        }
+
+        socket.onmessage = async (event) => {
+
+            // TEXT RESPONSE
+            if (typeof event.data === "string") {
+
+                if (event.data === "[END]") {
+
+                    responseEl.innerHTML += "\n\n"
+
+                    return
+                }
+
+                responseEl.innerHTML += event.data
+
+            }
+
+            // BINARY AUDIO
+            else {
+
+                const audioBlob =
+                    new Blob([event.data])
+
+                console.log(
+                    "Binary audio frame received",
+                    audioBlob
+                )
+
+            }
+
+        }
+
+        // SEND MESSAGE
+        document
+            .getElementById("sendBtn")
+            .addEventListener(
+                "click",
+                () => {
+
+                    responseEl.innerHTML +=
+                        `\n\nYOU: ${inputEl.value}\n\n`
+
+                    socket.send(inputEl.value)
+
+                    inputEl.value = ""
+
+                }
+            )
+
+        // MICROPHONE
+        let mediaRecorder
+
+        let isRecording = false
+
+        const micBtn =
+            document.getElementById("micBtn")
+
+        micBtn.addEventListener(
+            "click",
+            async () => {
+
+                // START
+                if (!isRecording) {
+
+                    const stream =
+                        await navigator
+                            .mediaDevices
+                            .getUserMedia({
+                                audio: true
+                            })
+
+                    mediaRecorder =
+                        new MediaRecorder(stream)
+
+                    mediaRecorder.start(250)
+
+                    mediaRecorder.ondataavailable =
+                        async (event) => {
+
+                            if (
+                                event.data.size > 0 &&
+                                socket.readyState === WebSocket.OPEN
+                            ) {
+
+                                const arrayBuffer =
+                                    await event.data.arrayBuffer()
+
+                                socket.send(arrayBuffer)
+
+                            }
+
+                        }
+
+                    micBtn.innerText =
+                        "Stop Microphone"
+
+                    isRecording = true
+
+                }
+
+                // STOP
+                else {
+
+                    mediaRecorder.stop()
+
+                    micBtn.innerText =
+                        "Start Microphone"
+
+                    isRecording = false
+
+                }
+
+            }
+        )
+
+    </script>
+
+</body>
+
+</html>

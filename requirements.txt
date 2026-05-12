@@ -1,0 +1,9 @@
+fastapi
+uvicorn[standard]
+websockets
+python-jose[cryptography]
+passlib[bcrypt]
+redis
+python-dotenv
+prometheus-client
+openai
